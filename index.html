@@ -1,0 +1,1155 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sorting Adventure - Treasure Hunt</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Pirata+One&amp;family=Nunito:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    
+    .pirate-font { font-family: 'Pirata One', cursive; }
+    .game-font { font-family: 'Nunito', sans-serif; }
+    
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+    
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 20px rgba(255, 215, 0, 0.5); }
+      50% { box-shadow: 0 0 40px rgba(255, 215, 0, 0.8); }
+    }
+    
+    @keyframes wave {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 100% 50%; }
+    }
+    
+    @keyframes ship-rock {
+      0%, 100% { transform: rotate(-2deg); }
+      50% { transform: rotate(2deg); }
+    }
+    
+    @keyframes sparkle {
+      0%, 100% { opacity: 0; transform: scale(0); }
+      50% { opacity: 1; transform: scale(1); }
+    }
+    
+    .float-animation { animation: float 3s ease-in-out infinite; }
+    .pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+    .ship-rock { animation: ship-rock 4s ease-in-out infinite; }
+    
+    .ocean-bg {
+      background: linear-gradient(180deg, #1a365d 0%, #2563eb 50%, #0369a1 100%);
+    }
+    
+    .island-gradient {
+      background: linear-gradient(135deg, #854d0e 0%, #a16207 50%, #ca8a04 100%);
+    }
+    
+    .map-bg {
+      background: linear-gradient(135deg, #fef3c7 0%, #fde68a 50%, #fcd34d 100%);
+    }
+    
+    .path-line {
+      stroke-dasharray: 10, 5;
+      stroke-linecap: round;
+    }
+    
+    .node-available {
+      filter: drop-shadow(0 0 10px rgba(34, 197, 94, 0.8));
+      cursor: pointer;
+    }
+    
+    .node-locked {
+      filter: grayscale(50%);
+      opacity: 0.6;
+    }
+    
+    .node-completed {
+      filter: drop-shadow(0 0 8px rgba(234, 179, 8, 0.8));
+    }
+    
+    .node-current {
+      filter: drop-shadow(0 0 15px rgba(59, 130, 246, 1));
+      animation: pulse-glow 1.5s ease-in-out infinite;
+    }
+    
+    .sorting-item {
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    .sorting-item.correct {
+      background: linear-gradient(135deg, #22c55e, #16a34a) !important;
+      transform: scale(1.05);
+    }
+    
+    .sorting-item.wrong {
+      background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+      animation: shake 0.5s ease-in-out;
+    }
+    
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-10px); }
+      75% { transform: translateX(10px); }
+    }
+    
+    .treasure-glow {
+      animation: pulse-glow 2s ease-in-out infinite;
+    }
+    
+    .btn-play {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      box-shadow: 0 8px 0 #92400e, 0 15px 20px rgba(0,0,0,0.3);
+      transition: all 0.1s ease;
+    }
+    
+    .btn-play:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 0 #92400e, 0 18px 25px rgba(0,0,0,0.3);
+    }
+    
+    .btn-play:active {
+      transform: translateY(4px);
+      box-shadow: 0 4px 0 #92400e, 0 8px 15px rgba(0,0,0,0.3);
+    }
+    
+    .scroll-bg {
+      background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+      border: 8px solid #92400e;
+      border-radius: 8px;
+      position: relative;
+    }
+    
+    .scroll-bg::before, .scroll-bg::after {
+      content: '';
+      position: absolute;
+      width: 30px;
+      height: 100%;
+      background: linear-gradient(90deg, #a16207 0%, #ca8a04 50%, #a16207 100%);
+      top: 0;
+      border-radius: 4px;
+    }
+    
+    .scroll-bg::before { left: -15px; }
+    .scroll-bg::after { right: -15px; }
+    
+    .draggable { cursor: grab; user-select: none; }
+    .draggable:active { cursor: grabbing; }
+    .dragging { opacity: 0.8; transform: scale(1.05); z-index: 100; }
+    .drag-over { border: 3px dashed #fbbf24 !important; }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full overflow-hidden game-font">
+  <div id="app" class="h-full w-full relative overflow-auto"><!-- BUMPER SCREEN -->
+   <div id="bumper-screen" class="h-full w-full ocean-bg flex flex-col items-center justify-center relative overflow-hidden"><!-- Animated waves -->
+    <div class="absolute bottom-0 left-0 w-full h-32 opacity-30">
+     <svg viewbox="0 0 1200 120" preserveaspectratio="none" class="w-full h-full"><path d="M0,60 C150,120 350,0 600,60 C850,120 1050,0 1200,60 L1200,120 L0,120 Z" fill="#60a5fa">
+       <animate attributename="d" dur="3s" repeatcount="indefinite" values="M0,60 C150,120 350,0 600,60 C850,120 1050,0 1200,60 L1200,120 L0,120 Z; M0,80 C150,20 350,100 600,40 C850,80 1050,20 1200,80 L1200,120 L0,120 Z; M0,60 C150,120 350,0 600,60 C850,120 1050,0 1200,60 L1200,120 L0,120 Z" />
+      </path>
+     </svg>
+    </div><!-- Stars -->
+    <div class="absolute inset-0 overflow-hidden">
+     <div class="absolute top-10 left-20 text-yellow-200 text-2xl" style="animation: sparkle 2s infinite 0.2s">
+      ✦
+     </div>
+     <div class="absolute top-20 right-32 text-yellow-200 text-xl" style="animation: sparkle 2s infinite 0.5s">
+      ✦
+     </div>
+     <div class="absolute top-32 left-1/4 text-yellow-200 text-lg" style="animation: sparkle 2s infinite 0.8s">
+      ✦
+     </div>
+     <div class="absolute top-16 right-1/4 text-yellow-200 text-2xl" style="animation: sparkle 2s infinite 1.1s">
+      ✦
+     </div>
+     <div class="absolute top-8 left-1/2 text-yellow-200 text-xl" style="animation: sparkle 2s infinite 1.4s">
+      ✦
+     </div>
+    </div><!-- Pirate Ship -->
+    <div class="absolute bottom-20 left-10 ship-rock">
+     <svg width="120" height="100" viewbox="0 0 120 100"><path d="M20,70 Q60,90 100,70 L90,50 L30,50 Z" fill="#8B4513" /> <rect x="55" y="20" width="8" height="50" fill="#5D3A1A" /> <path d="M63,25 L100,40 L63,55 Z" fill="#f5f5dc" /> <circle cx="35" cy="60" r="5" fill="#1e293b" /> <circle cx="85" cy="60" r="5" fill="#1e293b" /> <path d="M55,15 L60,5 L65,15" fill="none" stroke="#1e293b" stroke-width="2" /> <text x="60" y="12" text-anchor="middle" font-size="8">
+       🏴‍☠️
+      </text>
+     </svg>
+    </div><!-- Treasure Island Silhouette -->
+    <div class="absolute bottom-10 right-10">
+     <svg width="150" height="120" viewbox="0 0 150 120"><ellipse cx="75" cy="100" rx="70" ry="20" fill="#854d0e" /> <path d="M40,100 Q45,60 75,50 Q105,60 110,100" fill="#15803d" /> <rect x="70" y="30" width="10" height="60" fill="#78350f" /> <ellipse cx="75" cy="25" rx="30" ry="20" fill="#22c55e" /> <text x="75" y="90" text-anchor="middle" font-size="24">
+       💎
+      </text>
+     </svg>
+    </div><!-- Main Title -->
+    <div class="text-center z-10 float-animation">
+     <div class="mb-4"><span class="text-6xl">🏴‍☠️</span> <span class="text-5xl">⚓</span> <span class="text-6xl">🗺️</span>
+     </div>
+     <h1 id="main-title" class="pirate-font text-5xl md:text-7xl text-yellow-400 drop-shadow-lg mb-2" style="text-shadow: 4px 4px 0 #78350f, 6px 6px 0 rgba(0,0,0,0.3);">Sorting Adventure</h1>
+     <p class="text-xl md:text-2xl text-yellow-200 mb-2 font-bold">⚔️ Treasure Hunt Edition ⚔️</p>
+     <p class="text-lg text-blue-200 mb-8">Kuasai Algoritma Sorting untuk Menemukan Harta Karun!</p><button id="play-btn" onclick="startGame()" class="btn-play px-12 py-4 rounded-xl text-2xl font-bold text-white pirate-font tracking-wider"> 🎮 MULAI PETUALANGAN </button>
+     <div class="mt-8 text-blue-200 text-sm">
+      <p>📚 Mata Pelajaran: Informatika Kelas 10</p>
+      <p>🎯 Topik: Berpikir Komputasional &amp; Algoritma Sorting</p>
+     </div>
+    </div><!-- Compass -->
+    <div class="absolute top-5 right-5">
+     <svg width="60" height="60" viewbox="0 0 60 60" class="float-animation" style="animation-delay: 0.5s"><circle cx="30" cy="30" r="28" fill="#fef3c7" stroke="#92400e" stroke-width="3" /> <text x="30" y="15" text-anchor="middle" font-size="10" fill="#92400e" font-weight="bold">
+       N
+      </text> <text x="30" y="52" text-anchor="middle" font-size="10" fill="#92400e" font-weight="bold">
+       S
+      </text> <text x="10" y="34" text-anchor="middle" font-size="10" fill="#92400e" font-weight="bold">
+       W
+      </text> <text x="50" y="34" text-anchor="middle" font-size="10" fill="#92400e" font-weight="bold">
+       E
+      </text> <polygon points="30,12 34,30 30,25 26,30" fill="#ef4444" /> <polygon points="30,48 34,30 30,35 26,30" fill="#1e293b" />
+     </svg>
+    </div>
+   </div><!-- GAME MAP SCREEN -->
+   <div id="game-screen" class="h-full w-full hidden"><!-- Top HUD -->
+    <div class="absolute top-0 left-0 right-0 z-30 bg-gradient-to-b from-amber-900 to-transparent p-3">
+     <div class="flex justify-between items-center max-w-6xl mx-auto">
+      <div class="flex items-center gap-4">
+       <div class="bg-amber-100 rounded-lg px-4 py-2 border-4 border-amber-700 shadow-lg"><span class="text-amber-900 font-bold">🏴‍☠️ Kapten: </span> <span id="player-name" class="text-amber-800 font-bold">Petualang</span>
+       </div>
+       <div class="bg-amber-100 rounded-lg px-4 py-2 border-4 border-amber-700 shadow-lg"><span class="text-amber-900 font-bold">💰 Koin: </span> <span id="coins" class="text-amber-800 font-bold">0</span>
+       </div>
+      </div>
+      <div class="flex items-center gap-4">
+       <div class="bg-amber-100 rounded-lg px-4 py-2 border-4 border-amber-700 shadow-lg"><span class="text-amber-900 font-bold">📍 Posisi: </span> <span id="current-node-display" class="text-amber-800 font-bold">Start</span>
+       </div><button onclick="showInstructions()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg font-bold shadow-lg transition"> 📖 Panduan </button>
+      </div>
+     </div>
+    </div><!-- Map Container -->
+    <div id="map-container" class="h-full w-full map-bg relative overflow-hidden"><!-- Decorative elements -->
+     <div class="absolute inset-0 opacity-20" style="background-image: url('data:image/svg+xml,<svg xmlns=\" http: www.w3.org 2000 svg\ width="\&quot;100\&quot;" height="\&quot;100\&quot;">
+      <text x="\&quot;50\&quot;" y="\&quot;50\&quot;" font-size="\&quot;30\&quot;" text-anchor="\&quot;middle\&quot;" fill="\&quot;%23a16207\&quot;">
+       ⚓
+      </text>'); background-size: 150px;"&gt;
+     </div><!-- Sea Monster (decorative) -->
+     <div class="absolute bottom-5 left-5 text-6xl opacity-40">
+      🐙
+     </div>
+     <div class="absolute top-20 right-10 text-4xl opacity-30">
+      🦜
+     </div><!-- SVG Map -->
+     <svg id="game-map" viewbox="0 0 1000 600" class="w-full h-full" preserveaspectratio="xMidYMid meet"><!-- Map decorations --> <defs>
+       <lineargradient id="oceanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" style="stop-color:#3b82f6;stop-opacity:0.3" />
+        <stop offset="100%" style="stop-color:#1d4ed8;stop-opacity:0.3" />
+       </lineargradient>
+       <lineargradient id="islandGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" style="stop-color:#22c55e" />
+        <stop offset="100%" style="stop-color:#15803d" />
+       </lineargradient>
+       <filter id="glow">
+        <fegaussianblur stddeviation="3" result="coloredBlur" />
+        <femerge>
+         <femergenode in="coloredBlur" />
+         <femergenode in="SourceGraphic" />
+        </femerge>
+       </filter>
+      </defs> <!-- Water areas --> <ellipse cx="250" cy="450" rx="80" ry="40" fill="url(#oceanGrad)" /> <ellipse cx="700" cy="200" rx="100" ry="50" fill="url(#oceanGrad)" /> <ellipse cx="500" cy="520" rx="120" ry="40" fill="url(#oceanGrad)" /> <!-- Small islands decoration --> <ellipse cx="150" cy="150" rx="40" ry="20" fill="#f59e0b" opacity="0.5" /> <ellipse cx="850" cy="400" rx="50" ry="25" fill="#f59e0b" opacity="0.5" /> <!-- PATHS - akan di-render oleh JavaScript --> <g id="paths-layer"></g> <!-- NODES - akan di-render oleh JavaScript --> <g id="nodes-layer"></g> <!-- Player Ship --> <g id="player-ship" transform="translate(80, 500)">
+       <ellipse cx="0" cy="15" rx="25" ry="8" fill="rgba(0,0,0,0.2)" />
+       <path d="M-20,0 Q0,15 20,0 L15,-5 L-15,-5 Z" fill="#8B4513" />
+       <rect x="-3" y="-25" width="6" height="25" fill="#5D3A1A" />
+       <path d="M3,-22 L25,-12 L3,-2 Z" fill="#fef3c7" />
+       <text x="0" y="-28" text-anchor="middle" font-size="16">
+        🏴‍☠️
+       </text>
+      </g>
+     </svg>
+    </div>
+   </div><!-- CHALLENGE MODAL -->
+   <div id="challenge-modal" class="fixed inset-0 bg-black bg-opacity-70 z-50 hidden flex items-center justify-center p-4">
+    <div class="scroll-bg max-w-4xl w-full max-h-[90%] overflow-y-auto p-8 mx-8">
+     <div class="text-center mb-6">
+      <h2 id="challenge-title" class="pirate-font text-3xl text-amber-800 mb-2">⚔️ Tantangan Sorting ⚔️</h2>
+      <p id="challenge-type" class="text-lg text-amber-700 font-bold"></p>
+      <p id="challenge-description" class="text-amber-600 mt-2"></p>
+     </div><!-- Sorting Challenge Area -->
+     <div id="challenge-content" class="mb-6"><!-- Array to sort -->
+      <div class="mb-4">
+       <p class="text-amber-800 font-bold mb-2">📊 Array yang harus diurutkan:</p>
+       <div id="original-array" class="flex justify-center gap-2 flex-wrap"></div>
+      </div><!-- Step indicator -->
+      <div id="step-indicator" class="text-center mb-4">
+       <p class="text-amber-700">Langkah ke: <span id="current-step" class="font-bold">1</span> / <span id="total-steps" class="font-bold">?</span></p>
+      </div><!-- Question area -->
+      <div id="question-area" class="bg-amber-50 rounded-xl p-4 border-4 border-amber-600 mb-4">
+       <p id="question-text" class="text-amber-900 font-bold text-lg text-center"></p>
+      </div><!-- Interactive sorting area -->
+      <div id="sorting-area" class="flex justify-center gap-2 flex-wrap mb-4"></div><!-- Choices area for selection questions -->
+      <div id="choices-area" class="grid grid-cols-2 gap-3 max-w-2xl mx-auto"></div>
+     </div><!-- Feedback area -->
+     <div id="feedback-area" class="hidden text-center p-4 rounded-xl mb-4">
+      <p id="feedback-text" class="text-xl font-bold"></p>
+      <p id="feedback-explanation" class="mt-2"></p>
+     </div><!-- Action buttons -->
+     <div class="flex justify-center gap-4"><button id="submit-btn" onclick="submitAnswer()" class="bg-green-500 hover:bg-green-600 text-white px-8 py-3 rounded-xl font-bold text-lg shadow-lg transition"> ✅ Jawab </button> <button id="next-btn" onclick="nextStep()" class="hidden bg-blue-500 hover:bg-blue-600 text-white px-8 py-3 rounded-xl font-bold text-lg shadow-lg transition"> ➡️ Lanjut </button> <button id="retry-btn" onclick="retryChallenge()" class="hidden bg-orange-500 hover:bg-orange-600 text-white px-8 py-3 rounded-xl font-bold text-lg shadow-lg transition"> 🔄 Coba Lagi </button>
+     </div>
+    </div>
+   </div><!-- INSTRUCTIONS MODAL -->
+   <div id="instructions-modal" class="fixed inset-0 bg-black bg-opacity-70 z-50 hidden flex items-center justify-center p-4">
+    <div class="scroll-bg max-w-3xl w-full max-h-[90%] overflow-y-auto p-8 mx-8">
+     <h2 class="pirate-font text-3xl text-amber-800 text-center mb-6">📖 Panduan Petualangan</h2>
+     <div class="space-y-4 text-amber-900">
+      <div class="bg-amber-50 p-4 rounded-lg border-2 border-amber-400">
+       <h3 class="font-bold text-lg mb-2">🎯 Tujuan Permainan</h3>
+       <p>Navigasi kapalmu dari titik Start menuju Pulau Harta Karun dengan menyelesaikan tantangan algoritma sorting di setiap titik!</p>
+      </div>
+      <div class="bg-amber-50 p-4 rounded-lg border-2 border-amber-400">
+       <h3 class="font-bold text-lg mb-2">🗺️ Cara Bermain</h3>
+       <ul class="list-disc pl-5 space-y-1">
+        <li>Klik pada titik yang <span class="text-green-600 font-bold">berwarna hijau</span> untuk bergerak</li>
+        <li>Selesaikan tantangan sorting untuk maju ke titik tersebut</li>
+        <li>Jika gagal, kamu akan mundur ke titik sebelumnya</li>
+        <li>Kamu hanya bisa maju satu titik (tidak bisa lompat)</li>
+       </ul>
+      </div>
+      <div class="bg-amber-50 p-4 rounded-lg border-2 border-amber-400">
+       <h3 class="font-bold text-lg mb-2">📚 Jenis Algoritma Sorting</h3>
+       <div class="grid grid-cols-2 gap-2 text-sm">
+        <div class="bg-blue-100 p-2 rounded"><strong>🫧 Bubble Sort:</strong> Bandingkan elemen berdekatan, tukar jika tidak terurut
+        </div>
+        <div class="bg-green-100 p-2 rounded"><strong>👆 Selection Sort:</strong> Cari elemen terkecil, pindahkan ke posisi awal
+        </div>
+        <div class="bg-purple-100 p-2 rounded"><strong>📥 Insertion Sort:</strong> Sisipkan elemen ke posisi yang tepat
+        </div>
+        <div class="bg-orange-100 p-2 rounded"><strong>✂️ Merge Sort:</strong> Bagi array, urutkan, lalu gabungkan
+        </div>
+       </div>
+      </div>
+      <div class="bg-amber-50 p-4 rounded-lg border-2 border-amber-400">
+       <h3 class="font-bold text-lg mb-2">🏆 Sistem Poin</h3>
+       <ul class="list-disc pl-5 space-y-1">
+        <li>Setiap jawaban benar: <span class="text-green-600 font-bold">+10 koin</span></li>
+        <li>Menyelesaikan tantangan: <span class="text-yellow-600 font-bold">+50 koin bonus</span></li>
+        <li>Mencapai harta karun: <span class="text-amber-600 font-bold">+200 koin!</span></li>
+       </ul>
+      </div>
+     </div>
+     <div class="text-center mt-6"><button onclick="hideInstructions()" class="bg-amber-600 hover:bg-amber-700 text-white px-8 py-3 rounded-xl font-bold text-lg shadow-lg transition"> 🎮 Mengerti! </button>
+     </div>
+    </div>
+   </div><!-- VICTORY MODAL -->
+   <div id="victory-modal" class="fixed inset-0 bg-black bg-opacity-80 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-gradient-to-b from-yellow-400 to-amber-500 rounded-3xl max-w-lg w-full p-8 text-center border-8 border-yellow-600 shadow-2xl">
+     <div class="text-7xl mb-4 float-animation">
+      🏆
+     </div>
+     <h2 class="pirate-font text-4xl text-amber-900 mb-4">HARTA KARUN DITEMUKAN!</h2>
+     <p class="text-xl text-amber-800 mb-6">Selamat, Kapten! Kamu telah menguasai algoritma sorting!</p>
+     <div class="bg-amber-100 rounded-xl p-4 mb-6 border-4 border-amber-600">
+      <p class="text-amber-900 font-bold text-lg">💰 Total Koin: <span id="final-coins" class="text-2xl">0</span></p>
+      <p class="text-amber-700 mt-2">Kamu telah mempelajari:</p>
+      <div class="flex justify-center gap-2 mt-2 flex-wrap"><span class="bg-blue-200 px-3 py-1 rounded-full text-sm">Bubble Sort</span> <span class="bg-green-200 px-3 py-1 rounded-full text-sm">Selection Sort</span> <span class="bg-purple-200 px-3 py-1 rounded-full text-sm">Insertion Sort</span> <span class="bg-orange-200 px-3 py-1 rounded-full text-sm">Merge Sort</span>
+      </div>
+     </div><button onclick="restartGame()" class="bg-green-500 hover:bg-green-600 text-white px-8 py-4 rounded-xl font-bold text-xl shadow-lg transition"> 🔄 Main Lagi </button>
+    </div>
+   </div>
+  </div>
+  <script>
+    // ==================== CONFIGURATION ====================
+    const defaultConfig = {
+      game_title: 'Sorting Adventure',
+      start_button: 'MULAI PETUALANGAN',
+      primary_color: '#f59e0b',
+      secondary_color: '#92400e',
+      text_color: '#78350f',
+      accent_color: '#22c55e',
+      bg_color: '#fef3c7'
+    };
+
+    let config = { ...defaultConfig };
+
+    // ==================== GAME STATE ====================
+    let gameState = {
+      currentNode: 0,
+      coins: 0,
+      completedNodes: [0],
+      currentChallenge: null,
+      currentStep: 0,
+      totalSteps: 0,
+      selectedAnswer: null,
+      challengeArray: [],
+      sortingSteps: [],
+      correctAnswers: 0
+    };
+
+    // ==================== MAP NODES ====================
+    const mapNodes = [
+      { id: 0, x: 100, y: 520, name: "Start", type: "start", icon: "⚓" },
+      { id: 1, x: 200, y: 420, name: "Teluk Bubble", type: "bubble", icon: "🫧" },
+      { id: 2, x: 150, y: 300, name: "Pulau Selection", type: "selection", icon: "👆" },
+      { id: 3, x: 300, y: 350, name: "Gua Insertion", type: "insertion", icon: "📥" },
+      { id: 4, x: 400, y: 250, name: "Karang Bubble", type: "bubble", icon: "🫧" },
+      { id: 5, x: 280, y: 180, name: "Hutan Merge", type: "merge", icon: "✂️" },
+      { id: 6, x: 500, y: 150, name: "Tanjung Selection", type: "selection", icon: "👆" },
+      { id: 7, x: 550, y: 300, name: "Delta Insertion", type: "insertion", icon: "📥" },
+      { id: 8, x: 650, y: 200, name: "Laguna Bubble", type: "bubble", icon: "🫧" },
+      { id: 9, x: 700, y: 350, name: "Pantai Merge", type: "merge", icon: "✂️" },
+      { id: 10, x: 800, y: 250, name: "Benteng Selection", type: "selection", icon: "👆" },
+      { id: 11, x: 900, y: 150, name: "Pulau Harta Karun", type: "treasure", icon: "💎" }
+    ];
+
+    // Path connections [from, to]
+    const paths = [
+      [0, 1], [1, 2], [1, 3], [2, 3], [2, 5], [3, 4], [3, 7],
+      [4, 6], [4, 7], [5, 6], [6, 8], [7, 8], [7, 9],
+      [8, 10], [9, 10], [10, 11]
+    ];
+
+    // ==================== SORTING ALGORITHMS DATA ====================
+    const sortingChallenges = {
+      bubble: {
+        name: "Bubble Sort",
+        icon: "🫧",
+        color: "#3b82f6",
+        description: "Bandingkan elemen berdekatan dan tukar jika tidak terurut. Ulangi sampai semua terurut.",
+        generateQuestion: (arr, step) => {
+          const questions = [
+            {
+              type: "compare",
+              text: `Pada pass ke-${step + 1}, elemen mana yang harus dibandingkan terlebih dahulu?`,
+              correctIndex: 0
+            },
+            {
+              type: "swap",
+              text: `Jika kita membandingkan ${arr[0]} dan ${arr[1]}, apakah perlu ditukar?`,
+              correct: arr[0] > arr[1] ? "ya" : "tidak"
+            },
+            {
+              type: "result",
+              text: `Setelah satu pass Bubble Sort, elemen terbesar akan berada di mana?`,
+              correct: "akhir"
+            }
+          ];
+          return questions[step % questions.length];
+        }
+      },
+      selection: {
+        name: "Selection Sort",
+        icon: "👆",
+        color: "#22c55e",
+        description: "Cari elemen terkecil dari bagian yang belum terurut, lalu tukar dengan elemen pertama bagian tersebut.",
+        generateQuestion: (arr, step) => {
+          const minVal = Math.min(...arr.slice(step));
+          const minIdx = arr.indexOf(minVal, step);
+          const questions = [
+            {
+              type: "findMin",
+              text: `Dari array ${JSON.stringify(arr.slice(step))}, mana elemen terkecil?`,
+              correct: minVal
+            },
+            {
+              type: "position",
+              text: `Di posisi mana elemen terkecil (${minVal}) akan ditempatkan?`,
+              correct: step
+            },
+            {
+              type: "concept",
+              text: `Berapa kali Selection Sort mencari minimum untuk mengurutkan ${arr.length} elemen?`,
+              correct: arr.length - 1
+            }
+          ];
+          return questions[step % questions.length];
+        }
+      },
+      insertion: {
+        name: "Insertion Sort",
+        icon: "📥",
+        color: "#a855f7",
+        description: "Ambil elemen satu per satu dan sisipkan ke posisi yang tepat di bagian yang sudah terurut.",
+        generateQuestion: (arr, step) => {
+          const questions = [
+            {
+              type: "insert",
+              text: `Elemen ${arr[step + 1]} harus disisipkan di mana dalam [${arr.slice(0, step + 1).sort((a,b) => a-b).join(', ')}]?`,
+              correct: arr.slice(0, step + 1).sort((a,b) => a-b).filter(x => x < arr[step + 1]).length
+            },
+            {
+              type: "compare",
+              text: `Untuk menyisipkan ${arr[step + 1]}, berapa perbandingan minimum yang diperlukan?`,
+              correct: Math.min(step + 1, arr.slice(0, step + 1).filter(x => x > arr[step + 1]).length + 1)
+            },
+            {
+              type: "concept",
+              text: `Apa kompleksitas waktu terburuk Insertion Sort?`,
+              correct: "O(n²)"
+            }
+          ];
+          return questions[step % questions.length];
+        }
+      },
+      merge: {
+        name: "Merge Sort",
+        icon: "✂️",
+        color: "#f97316",
+        description: "Bagi array menjadi dua, urutkan masing-masing secara rekursif, lalu gabungkan hasilnya.",
+        generateQuestion: (arr, step) => {
+          const mid = Math.floor(arr.length / 2);
+          const questions = [
+            {
+              type: "divide",
+              text: `Bagaimana array [${arr.join(', ')}] dibagi pada langkah pertama?`,
+              correct: `[${arr.slice(0, mid).join(', ')}] dan [${arr.slice(mid).join(', ')}]`
+            },
+            {
+              type: "merge",
+              text: `Gabungkan [${[arr[0], arr[2]].sort((a,b)=>a-b).join(', ')}] dan [${[arr[1], arr[3]].sort((a,b)=>a-b).join(', ')}]:`,
+              correct: arr.slice(0, 4).sort((a,b) => a-b).join(', ')
+            },
+            {
+              type: "concept",
+              text: `Apa kompleksitas waktu Merge Sort?`,
+              correct: "O(n log n)"
+            }
+          ];
+          return questions[step % questions.length];
+        }
+      }
+    };
+
+    // ==================== ELEMENT SDK INITIALIZATION ====================
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (newConfig) => {
+          config = { ...defaultConfig, ...newConfig };
+          applyConfig();
+        },
+        mapToCapabilities: (cfg) => ({
+          recolorables: [
+            {
+              get: () => cfg.primary_color || defaultConfig.primary_color,
+              set: (v) => { cfg.primary_color = v; window.elementSdk.setConfig({ primary_color: v }); }
+            },
+            {
+              get: () => cfg.bg_color || defaultConfig.bg_color,
+              set: (v) => { cfg.bg_color = v; window.elementSdk.setConfig({ bg_color: v }); }
+            },
+            {
+              get: () => cfg.text_color || defaultConfig.text_color,
+              set: (v) => { cfg.text_color = v; window.elementSdk.setConfig({ text_color: v }); }
+            },
+            {
+              get: () => cfg.accent_color || defaultConfig.accent_color,
+              set: (v) => { cfg.accent_color = v; window.elementSdk.setConfig({ accent_color: v }); }
+            },
+            {
+              get: () => cfg.secondary_color || defaultConfig.secondary_color,
+              set: (v) => { cfg.secondary_color = v; window.elementSdk.setConfig({ secondary_color: v }); }
+            }
+          ],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (cfg) => new Map([
+          ["game_title", cfg.game_title || defaultConfig.game_title],
+          ["start_button", cfg.start_button || defaultConfig.start_button]
+        ])
+      });
+    }
+
+    function applyConfig() {
+      const title = document.getElementById('main-title');
+      const playBtn = document.getElementById('play-btn');
+      
+      if (title) title.textContent = config.game_title || defaultConfig.game_title;
+      if (playBtn) playBtn.innerHTML = `🎮 ${config.start_button || defaultConfig.start_button}`;
+    }
+
+    // ==================== GAME FUNCTIONS ====================
+    function startGame() {
+      document.getElementById('bumper-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.remove('hidden');
+      renderMap();
+      updateHUD();
+    }
+
+    function renderMap() {
+      const pathsLayer = document.getElementById('paths-layer');
+      const nodesLayer = document.getElementById('nodes-layer');
+      
+      // Clear existing
+      pathsLayer.innerHTML = '';
+      nodesLayer.innerHTML = '';
+      
+      // Render paths
+      paths.forEach(([from, to]) => {
+        const fromNode = mapNodes[from];
+        const toNode = mapNodes[to];
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        
+        const midX = (fromNode.x + toNode.x) / 2;
+        const midY = (fromNode.y + toNode.y) / 2 - 20;
+        
+        path.setAttribute('d', `M ${fromNode.x} ${fromNode.y} Q ${midX} ${midY} ${toNode.x} ${toNode.y}`);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', '#92400e');
+        path.setAttribute('stroke-width', '4');
+        path.setAttribute('class', 'path-line');
+        path.setAttribute('opacity', '0.6');
+        pathsLayer.appendChild(path);
+      });
+      
+      // Render nodes
+      mapNodes.forEach(node => {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('transform', `translate(${node.x}, ${node.y})`);
+        g.setAttribute('id', `node-${node.id}`);
+        
+        const status = getNodeStatus(node.id);
+        g.setAttribute('class', `node-${status}`);
+        
+        // Node circle
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('r', node.type === 'treasure' ? '35' : '28');
+        circle.setAttribute('fill', getNodeColor(node, status));
+        circle.setAttribute('stroke', '#78350f');
+        circle.setAttribute('stroke-width', '3');
+        g.appendChild(circle);
+        
+        // Icon
+        const icon = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        icon.setAttribute('text-anchor', 'middle');
+        icon.setAttribute('dominant-baseline', 'middle');
+        icon.setAttribute('font-size', node.type === 'treasure' ? '28' : '22');
+        icon.textContent = node.icon;
+        g.appendChild(icon);
+        
+        // Label
+        const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        label.setAttribute('y', '45');
+        label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('font-size', '11');
+        label.setAttribute('fill', '#78350f');
+        label.setAttribute('font-weight', 'bold');
+        label.textContent = node.name;
+        g.appendChild(label);
+        
+        // Click handler
+        if (status === 'available') {
+          g.style.cursor = 'pointer';
+          g.onclick = () => selectNode(node.id);
+        }
+        
+        nodesLayer.appendChild(g);
+      });
+      
+      // Update ship position
+      moveShip(gameState.currentNode);
+    }
+
+    function getNodeStatus(nodeId) {
+      if (nodeId === gameState.currentNode) return 'current';
+      if (gameState.completedNodes.includes(nodeId)) return 'completed';
+      if (isNodeAvailable(nodeId)) return 'available';
+      return 'locked';
+    }
+
+    function isNodeAvailable(nodeId) {
+      return paths.some(([from, to]) => 
+        (from === gameState.currentNode && to === nodeId) ||
+        (to === gameState.currentNode && from === nodeId && !gameState.completedNodes.includes(nodeId))
+      );
+    }
+
+    function getNodeColor(node, status) {
+      if (node.type === 'treasure') return '#fbbf24';
+      if (node.type === 'start') return '#60a5fa';
+      if (status === 'current') return '#3b82f6';
+      if (status === 'completed') return '#fbbf24';
+      if (status === 'available') return '#22c55e';
+      return '#d1d5db';
+    }
+
+    function moveShip(nodeId) {
+      const node = mapNodes[nodeId];
+      const ship = document.getElementById('player-ship');
+      ship.setAttribute('transform', `translate(${node.x}, ${node.y + 40})`);
+    }
+
+    function selectNode(nodeId) {
+      const node = mapNodes[nodeId];
+      
+      if (node.type === 'treasure') {
+        startChallenge(node, 'final');
+      } else {
+        startChallenge(node, node.type);
+      }
+    }
+
+    function startChallenge(node, type) {
+      const challengeType = type === 'final' ? ['bubble', 'selection', 'insertion', 'merge'][Math.floor(Math.random() * 4)] : type;
+      const challenge = sortingChallenges[challengeType];
+      
+      // Generate random array
+      const arr = generateRandomArray();
+      
+      gameState.currentChallenge = {
+        node: node,
+        type: challengeType,
+        isFinal: type === 'final'
+      };
+      gameState.challengeArray = [...arr];
+      gameState.currentStep = 0;
+      gameState.totalSteps = 3;
+      gameState.correctAnswers = 0;
+      gameState.selectedAnswer = null;
+      
+      // Show modal
+      document.getElementById('challenge-modal').classList.remove('hidden');
+      document.getElementById('challenge-title').textContent = `⚔️ ${node.name} ⚔️`;
+      document.getElementById('challenge-type').textContent = `${challenge.icon} ${challenge.name}`;
+      document.getElementById('challenge-description').textContent = challenge.description;
+      
+      renderChallenge();
+    }
+
+    function generateRandomArray() {
+      const length = Math.floor(Math.random() * 3) + 4; // 4-6 elements
+      const arr = [];
+      for (let i = 0; i < length; i++) {
+        arr.push(Math.floor(Math.random() * 50) + 1);
+      }
+      return arr;
+    }
+
+    function renderChallenge() {
+      const challenge = sortingChallenges[gameState.currentChallenge.type];
+      const arr = gameState.challengeArray;
+      
+      // Show original array
+      const originalDiv = document.getElementById('original-array');
+      originalDiv.innerHTML = arr.map((num, i) => 
+        `<div class="bg-amber-200 border-2 border-amber-600 rounded-lg px-4 py-2 font-bold text-amber-900">${num}</div>`
+      ).join('');
+      
+      // Update step indicator
+      document.getElementById('current-step').textContent = gameState.currentStep + 1;
+      document.getElementById('total-steps').textContent = gameState.totalSteps;
+      
+      // Generate question
+      const question = generateSmartQuestion(challenge, arr, gameState.currentStep);
+      gameState.currentQuestion = question;
+      
+      document.getElementById('question-text').textContent = question.text;
+      
+      // Render choices
+      const choicesDiv = document.getElementById('choices-area');
+      const sortingDiv = document.getElementById('sorting-area');
+      
+      sortingDiv.innerHTML = '';
+      
+      if (question.type === 'arrange') {
+        // Drag and drop sorting
+        choicesDiv.innerHTML = '';
+        sortingDiv.innerHTML = `
+          <p class="w-full text-center text-amber-700 mb-2">Klik angka secara berurutan untuk mengurutkan:</p>
+          <div id="arrange-source" class="flex gap-2 flex-wrap justify-center mb-4">
+            ${question.shuffled.map((num, i) => 
+              `<button onclick="selectForArrange(${num}, this)" class="sorting-item bg-gradient-to-br from-blue-400 to-blue-600 text-white px-4 py-2 rounded-lg font-bold text-lg shadow-md hover:scale-105 transition">${num}</button>`
+            ).join('')}
+          </div>
+          <p class="w-full text-center text-amber-700 mb-2">Hasil urutan:</p>
+          <div id="arrange-result" class="flex gap-2 flex-wrap justify-center min-h-[50px] p-2 bg-amber-50 rounded-lg border-2 border-dashed border-amber-400"></div>
+        `;
+        gameState.arrangeResult = [];
+      } else {
+        // Multiple choice
+        choicesDiv.innerHTML = question.choices.map((choice, i) => 
+          `<button onclick="selectChoice(${i})" id="choice-${i}" 
+            class="bg-white hover:bg-amber-50 border-3 border-amber-400 rounded-xl px-4 py-3 font-bold text-amber-900 transition hover:scale-105 shadow-md">
+            ${choice}
+          </button>`
+        ).join('');
+      }
+      
+      // Reset UI
+      document.getElementById('feedback-area').classList.add('hidden');
+      document.getElementById('submit-btn').classList.remove('hidden');
+      document.getElementById('next-btn').classList.add('hidden');
+      document.getElementById('retry-btn').classList.add('hidden');
+    }
+
+    function generateSmartQuestion(challenge, arr, step) {
+      const questions = [];
+      
+      if (challenge === sortingChallenges.bubble) {
+        questions.push({
+          type: 'choice',
+          text: `Dalam Bubble Sort, apa yang dilakukan pada setiap pass?`,
+          choices: [
+            'Membandingkan elemen berdekatan dan menukar jika perlu',
+            'Mencari elemen terkecil di seluruh array',
+            'Membagi array menjadi dua bagian',
+            'Menyisipkan elemen ke posisi yang tepat'
+          ],
+          correct: 0
+        });
+        
+        if (arr.length >= 2) {
+          const shouldSwap = arr[0] > arr[1];
+          questions.push({
+            type: 'choice',
+            text: `Jika kita membandingkan ${arr[0]} dan ${arr[1]}, apakah perlu ditukar?`,
+            choices: ['Ya, karena ' + arr[0] + ' > ' + arr[1], 'Tidak, sudah terurut', 'Ya, harus selalu tukar', 'Tidak, karena Bubble Sort tidak menukar'],
+            correct: shouldSwap ? 0 : 1
+          });
+        }
+        
+        questions.push({
+          type: 'choice',
+          text: `Setelah satu pass lengkap Bubble Sort pada [${arr.join(', ')}], elemen mana yang pasti sudah di posisi akhir?`,
+          choices: [
+            `${Math.max(...arr)} (terbesar)`,
+            `${Math.min(...arr)} (terkecil)`,
+            `${arr[0]} (pertama)`,
+            'Tidak ada yang pasti'
+          ],
+          correct: 0
+        });
+      }
+      
+      if (challenge === sortingChallenges.selection) {
+        const minVal = Math.min(...arr);
+        
+        questions.push({
+          type: 'choice',
+          text: `Dalam Selection Sort, apa langkah pertama yang dilakukan?`,
+          choices: [
+            'Mencari elemen minimum dari seluruh array',
+            'Membandingkan dua elemen pertama',
+            'Membagi array menjadi dua',
+            'Menukar elemen pertama dan terakhir'
+          ],
+          correct: 0
+        });
+        
+        questions.push({
+          type: 'choice',
+          text: `Dari array [${arr.join(', ')}], elemen mana yang dipilih pertama?`,
+          choices: [
+            `${minVal} (nilai minimum)`,
+            `${arr[0]} (elemen pertama)`,
+            `${Math.max(...arr)} (nilai maksimum)`,
+            `${arr[arr.length-1]} (elemen terakhir)`
+          ],
+          correct: 0
+        });
+        
+        questions.push({
+          type: 'choice',
+          text: `Berapa kali Selection Sort mencari minimum untuk array dengan ${arr.length} elemen?`,
+          choices: [`${arr.length - 1} kali`, `${arr.length} kali`, `${arr.length * 2} kali`, '1 kali'],
+          correct: 0
+        });
+      }
+      
+      if (challenge === sortingChallenges.insertion) {
+        questions.push({
+          type: 'choice',
+          text: `Bagaimana Insertion Sort bekerja?`,
+          choices: [
+            'Menyisipkan setiap elemen ke posisi yang tepat di bagian terurut',
+            'Mencari minimum dan memindahkan ke depan',
+            'Membandingkan elemen berdekatan berulang kali',
+            'Membagi array dan menggabungkan kembali'
+          ],
+          correct: 0
+        });
+        
+        if (arr.length >= 3) {
+          const sorted = [arr[0], arr[1]].sort((a,b) => a-b);
+          const toInsert = arr[2];
+          let pos = sorted.filter(x => x < toInsert).length;
+          
+          questions.push({
+            type: 'choice',
+            text: `Jika bagian terurut adalah [${sorted.join(', ')}], di mana ${toInsert} harus disisipkan?`,
+            choices: [
+              `Posisi ${pos} (index ${pos})`,
+              `Posisi 0 (paling depan)`,
+              `Posisi ${sorted.length} (paling belakang)`,
+              'Di mana saja'
+            ],
+            correct: 0
+          });
+        }
+        
+        questions.push({
+          type: 'choice',
+          text: `Kapan Insertion Sort paling efisien?`,
+          choices: [
+            'Ketika array hampir terurut',
+            'Ketika array terurut terbalik',
+            'Ketika array sangat besar',
+            'Tidak pernah efisien'
+          ],
+          correct: 0
+        });
+      }
+      
+      if (challenge === sortingChallenges.merge) {
+        const mid = Math.floor(arr.length / 2);
+        
+        questions.push({
+          type: 'choice',
+          text: `Apa prinsip utama Merge Sort?`,
+          choices: [
+            'Divide and Conquer (Bagi dan Taklukkan)',
+            'Greedy (Rakus)',
+            'Dynamic Programming',
+            'Brute Force'
+          ],
+          correct: 0
+        });
+        
+        questions.push({
+          type: 'choice',
+          text: `Array [${arr.join(', ')}] dibagi menjadi:`,
+          choices: [
+            `[${arr.slice(0, mid).join(', ')}] dan [${arr.slice(mid).join(', ')}]`,
+            `[${arr[0]}] dan [${arr.slice(1).join(', ')}]`,
+            `[${arr.slice(0, -1).join(', ')}] dan [${arr[arr.length-1]}]`,
+            'Tidak bisa dibagi'
+          ],
+          correct: 0
+        });
+        
+        questions.push({
+          type: 'choice',
+          text: `Apa kompleksitas waktu Merge Sort?`,
+          choices: ['O(n log n)', 'O(n²)', 'O(n)', 'O(log n)'],
+          correct: 0
+        });
+      }
+      
+      // Add arrangement question
+      if (step === gameState.totalSteps - 1) {
+        const shuffled = [...arr].sort(() => Math.random() - 0.5);
+        questions.push({
+          type: 'arrange',
+          text: `Urutkan array berikut dari kecil ke besar:`,
+          shuffled: shuffled,
+          correct: [...arr].sort((a, b) => a - b)
+        });
+      }
+      
+      return questions[step % questions.length];
+    }
+
+    let arrangeResult = [];
+    
+    function selectForArrange(num, btn) {
+      if (!gameState.arrangeResult) gameState.arrangeResult = [];
+      
+      btn.disabled = true;
+      btn.classList.add('opacity-50');
+      
+      gameState.arrangeResult.push(num);
+      
+      const resultDiv = document.getElementById('arrange-result');
+      resultDiv.innerHTML = gameState.arrangeResult.map(n => 
+        `<div class="bg-gradient-to-br from-green-400 to-green-600 text-white px-4 py-2 rounded-lg font-bold text-lg">${n}</div>`
+      ).join('');
+    }
+
+    function selectChoice(index) {
+      // Reset all choices
+      document.querySelectorAll('[id^="choice-"]').forEach(btn => {
+        btn.classList.remove('bg-amber-200', 'border-amber-600');
+        btn.classList.add('bg-white', 'border-amber-400');
+      });
+      
+      // Highlight selected
+      const selected = document.getElementById(`choice-${index}`);
+      selected.classList.remove('bg-white', 'border-amber-400');
+      selected.classList.add('bg-amber-200', 'border-amber-600');
+      
+      gameState.selectedAnswer = index;
+    }
+
+    function submitAnswer() {
+      const question = gameState.currentQuestion;
+      let isCorrect = false;
+      
+      if (question.type === 'arrange') {
+        const correct = question.correct;
+        isCorrect = gameState.arrangeResult && 
+          gameState.arrangeResult.length === correct.length &&
+          gameState.arrangeResult.every((v, i) => v === correct[i]);
+      } else {
+        isCorrect = gameState.selectedAnswer === question.correct;
+      }
+      
+      showFeedback(isCorrect, question);
+    }
+
+    function showFeedback(isCorrect, question) {
+      const feedbackArea = document.getElementById('feedback-area');
+      const feedbackText = document.getElementById('feedback-text');
+      const feedbackExplanation = document.getElementById('feedback-explanation');
+      
+      feedbackArea.classList.remove('hidden', 'bg-green-100', 'bg-red-100');
+      
+      if (isCorrect) {
+        gameState.correctAnswers++;
+        gameState.coins += 10;
+        updateHUD();
+        
+        feedbackArea.classList.add('bg-green-100');
+        feedbackText.textContent = '✅ Benar! +10 Koin';
+        feedbackText.className = 'text-xl font-bold text-green-700';
+        
+        if (question.type === 'choice') {
+          feedbackExplanation.textContent = `Jawaban yang benar: ${question.choices[question.correct]}`;
+        } else {
+          feedbackExplanation.textContent = 'Urutan sudah benar!';
+        }
+        
+        document.getElementById('submit-btn').classList.add('hidden');
+        
+        if (gameState.currentStep < gameState.totalSteps - 1) {
+          document.getElementById('next-btn').classList.remove('hidden');
+        } else {
+          // Challenge complete
+          if (gameState.correctAnswers >= 2) {
+            setTimeout(() => completeChallenge(), 1000);
+          } else {
+            failChallenge();
+          }
+        }
+      } else {
+        feedbackArea.classList.add('bg-red-100');
+        feedbackText.textContent = '❌ Kurang tepat!';
+        feedbackText.className = 'text-xl font-bold text-red-700';
+        
+        if (question.type === 'choice') {
+          feedbackExplanation.textContent = `Jawaban yang benar: ${question.choices[question.correct]}`;
+        } else {
+          feedbackExplanation.textContent = `Urutan yang benar: [${question.correct.join(', ')}]`;
+        }
+        
+        document.getElementById('submit-btn').classList.add('hidden');
+        
+        if (gameState.currentStep < gameState.totalSteps - 1) {
+          document.getElementById('next-btn').classList.remove('hidden');
+        } else {
+          if (gameState.correctAnswers >= 2) {
+            setTimeout(() => completeChallenge(), 1000);
+          } else {
+            failChallenge();
+          }
+        }
+      }
+    }
+
+    function nextStep() {
+      gameState.currentStep++;
+      gameState.selectedAnswer = null;
+      gameState.arrangeResult = [];
+      renderChallenge();
+    }
+
+    function completeChallenge() {
+      const node = gameState.currentChallenge.node;
+      
+      // Add bonus coins
+      gameState.coins += 50;
+      
+      // Move to new node
+      gameState.currentNode = node.id;
+      if (!gameState.completedNodes.includes(node.id)) {
+        gameState.completedNodes.push(node.id);
+      }
+      
+      // Close modal
+      document.getElementById('challenge-modal').classList.add('hidden');
+      
+      // Check for victory
+      if (node.type === 'treasure' || gameState.currentChallenge.isFinal) {
+        gameState.coins += 200;
+        showVictory();
+      } else {
+        updateHUD();
+        renderMap();
+      }
+    }
+
+    function failChallenge() {
+      const feedbackArea = document.getElementById('feedback-area');
+      const feedbackText = document.getElementById('feedback-text');
+      const feedbackExplanation = document.getElementById('feedback-explanation');
+      
+      feedbackArea.classList.remove('hidden', 'bg-green-100');
+      feedbackArea.classList.add('bg-red-100');
+      feedbackText.textContent = '💔 Tantangan Gagal!';
+      feedbackText.className = 'text-xl font-bold text-red-700';
+      feedbackExplanation.textContent = 'Kamu perlu menjawab minimal 2 pertanyaan dengan benar. Coba lagi!';
+      
+      document.getElementById('submit-btn').classList.add('hidden');
+      document.getElementById('next-btn').classList.add('hidden');
+      document.getElementById('retry-btn').classList.remove('hidden');
+    }
+
+    function retryChallenge() {
+      gameState.currentStep = 0;
+      gameState.correctAnswers = 0;
+      gameState.selectedAnswer = null;
+      gameState.arrangeResult = [];
+      gameState.challengeArray = generateRandomArray();
+      renderChallenge();
+    }
+
+    function updateHUD() {
+      document.getElementById('coins').textContent = gameState.coins;
+      const currentNode = mapNodes[gameState.currentNode];
+      document.getElementById('current-node-display').textContent = currentNode.name;
+    }
+
+    function showVictory() {
+      document.getElementById('final-coins').textContent = gameState.coins;
+      document.getElementById('victory-modal').classList.remove('hidden');
+    }
+
+    function showInstructions() {
+      document.getElementById('instructions-modal').classList.remove('hidden');
+    }
+
+    function hideInstructions() {
+      document.getElementById('instructions-modal').classList.add('hidden');
+    }
+
+    function restartGame() {
+      gameState = {
+        currentNode: 0,
+        coins: 0,
+        completedNodes: [0],
+        currentChallenge: null,
+        currentStep: 0,
+        totalSteps: 0,
+        selectedAnswer: null,
+        challengeArray: [],
+        sortingSteps: [],
+        correctAnswers: 0
+      };
+      
+      document.getElementById('victory-modal').classList.add('hidden');
+      document.getElementById('challenge-modal').classList.add('hidden');
+      updateHUD();
+      renderMap();
+    }
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+      applyConfig();
+    });
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d3375ff250ff4ec',t:'MTc3MTk4MzI3My4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
